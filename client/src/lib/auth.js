@@ -32,6 +32,9 @@ export const getCurrentUser = async () => {
     const token = localStorage.getItem("token");
     if (!token) return null;
     const { data } = await api.get("/auth/me");
+    if (!data || typeof data !== "object" || !data.id) {
+      return null;
+    }
     return data;
   } catch (err) {
     console.error("getCurrentUser failed:", err);

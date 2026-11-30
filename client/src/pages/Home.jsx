@@ -35,15 +35,16 @@ const Home = () => {
       console.log("Fetching links for user:", user.id); // Debug log
       setIsLoading(true);
       const response = await api.get("/links/grouped");
-      console.log(
-        "Received grouped links:",
-        Object.keys(response.data).length,
-        "categories"
-      ); // Debug log
-      setGroupedLinks(response.data);
+      const rawData = response.data && typeof response.data === "object" && !Array.isArray(response.data)
+        ? response.data
+        : {};
+      const safeGrouped = Object.fromEntries(
+        Object.entries(rawData).filter(([, list]) => Array.isArray(list))
+      );
+      setGroupedLinks(safeGrouped);
 
       // Get latest 5 links for hero slider
-      const allLinks = Object.values(response.data).flat();
+      const allLinks = Object.values(safeGrouped).flat();
       const sortedLinks = allLinks.sort(
         (a, b) => new Date(b.created_at) - new Date(a.created_at)
       );

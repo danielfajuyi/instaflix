@@ -36,7 +36,7 @@ const NetflixRow = ({ title, links, onDelete, onUpdate }) => {
     })
   }
 
-  if (!links || links.length === 0) return null
+  if (!Array.isArray(links) || links.length === 0) return null
 
   return (
     <motion.section
