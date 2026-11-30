@@ -8,7 +8,21 @@ import supabase from '../db/supabase.js';
 const generateToken = (userId) =>
   jwt.sign({ id: userId }, process.env.JWT_SECRET, { expiresIn: '30d' });
 
-const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+const googleClient = new OAuth2Client(
+  process.env.GOOGLE_CLIENT_ID,
+  process.env.GOOGLE_CLIENT_SECRET
+);
+
+// Resolve the public base URL: on Vercel, prefer the request host if env still points to localhost
+const getBaseUrl = (req, envUrl, fallback) => {
+  if (envUrl && (!process.env.VERCEL || !envUrl.includes('localhost'))) {
+    return envUrl.replace(/\/$/, '');
+  }
+  if (req?.get('host')) {
+    return `${req.protocol}://${req.get('host')}`;
+  }
+  return fallback;
+};
 
 // ─── Register (email + password) ────────────────────────────────────────────
 
@@ -150,7 +164,8 @@ export const getMe = async (req, res) => {
 // The URL is built server-side using credentials from Google Cloud Console.
 
 export const googleAuthRedirect = (req, res) => {
-  const redirectUri = `${process.env.SERVER_URL}/api/auth/google/callback`;
+  const baseUrl = getBaseUrl(req, process.env.SERVER_URL, 'http://localhost:5000');
+  const redirectUri = `${baseUrl}/api/auth/google/callback`;
 
   const url = googleClient.generateAuthUrl({
     access_type: 'offline',
@@ -165,7 +180,8 @@ export const googleAuthRedirect = (req, res) => {
 // ─── Google OAuth: Step 2 – handle callback from Google ─────────────────────
 
 export const googleCallback = async (req, res) => {
-  const clientUrl = process.env.CLIENT_URL || 'http://localhost:3000';
+  const clientUrl = getBaseUrl(req, process.env.CLIENT_URL, 'http://localhost:3000');
+  const serverUrl = getBaseUrl(req, process.env.SERVER_URL, 'http://localhost:5000');
 
   try {
     const { code, error: oauthError } = req.query;
@@ -179,7 +195,7 @@ export const googleCallback = async (req, res) => {
       return res.redirect(`${clientUrl}?auth_error=no_code`);
     }
 
-    const redirectUri = `${process.env.SERVER_URL}/api/auth/google/callback`;
+    const redirectUri = `${serverUrl}/api/auth/google/callback`;
 
     // Exchange code for tokens
     const { tokens } = await googleClient.getToken({ code, redirect_uri: redirectUri });
