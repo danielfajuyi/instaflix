@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "Instaflix monorepo - frontend + backend in one Vercel project",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev:server": "cd server && node --watch server.js",
     "dev:client": "cd client && vite",
