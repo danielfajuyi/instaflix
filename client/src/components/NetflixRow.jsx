@@ -71,7 +71,7 @@ const NetflixRow = ({ title, links, onDelete, onUpdate }) => {
           >
             <div ref={rowRef} className="flex space-x-4">
               {links.map((link) => (
-                <div key={link._id} className="flex-shrink-0 w-72">
+                <div key={link.id} className="flex-shrink-0 w-72">
                   <LinkCard 
                     link={link} 
                     onDelete={onDelete}

@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, Mail, Lock, User, Eye, EyeOff } from 'lucide-react'
 import { toast } from 'react-hot-toast'
@@ -12,7 +12,15 @@ const AuthModal = ({ isOpen, onClose, initialMode = 'signin' }) => {
   const [showPassword, setShowPassword] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   
-  const { signIn, signUp, signInWithGoogle } = useAuth()
+  const { signIn, signUp, signInWithGoogle, authError, clearAuthError } = useAuth()
+
+  // Show Google OAuth errors in the modal
+  useEffect(() => {
+    if (authError && isOpen) {
+      toast.error(authError)
+      clearAuthError()
+    }
+  }, [authError, isOpen])
 
   const handleSubmit = async (e) => {
     e.preventDefault()

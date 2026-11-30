@@ -22,7 +22,7 @@ const LinkModal = ({ link, onClose, onUpdate, onDelete }) => {
   const handleUpdate = async () => {
     setIsUpdating(true)
     try {
-      await onUpdate(link._id, { caption, tag })
+      await onUpdate(link.id, { caption, tag })
       toast.success('Link updated successfully')
       onClose()
     } catch (error) {
@@ -36,7 +36,7 @@ const LinkModal = ({ link, onClose, onUpdate, onDelete }) => {
     if (window.confirm('Are you sure you want to delete this link?')) {
       setIsDeleting(true)
       try {
-        await onDelete(link._id)
+        await onDelete(link.id)
         toast.success('Link deleted successfully')
         onClose()
       } catch (error) {
@@ -154,7 +154,7 @@ const LinkModal = ({ link, onClose, onUpdate, onDelete }) => {
 
               <div className="text-xs text-netflix-lightGray">
                 <p><strong>URL:</strong> {link.url}</p>
-                <p><strong>Created:</strong> {new Date(link.createdAt).toLocaleString()}</p>
+                <p><strong>Created:</strong> {new Date(link.created_at).toLocaleString()}</p>
               </div>
 
               {/* Actions */}

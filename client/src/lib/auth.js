@@ -1,42 +1,41 @@
-import { api } from './api';
+import { api } from "./api";
 
-// Auth functions
+// ── Email / password ──────────────────────────────────────────────────────────
+
 export const signUp = async (email, password) => {
-  const { data } = await api.post('/auth/register', { email, password });
-  if (data.token) {
-    localStorage.setItem('token', data.token);
-  }
+  const { data } = await api.post("/auth/register", { email, password });
+  if (data.token) localStorage.setItem("token", data.token);
   return data;
-}
+};
 
 export const signIn = async (email, password) => {
-  const { data } = await api.post('/auth/login', { email, password });
-  if (data.token) {
-    localStorage.setItem('token', data.token);
-  }
+  const { data } = await api.post("/auth/login", { email, password });
+  if (data.token) localStorage.setItem("token", data.token);
   return data;
-}
+};
 
+// ── Google OAuth (backend-controlled) ────────────────────────────────────────
+// The backend builds the Google consent URL server-side using credentials from
+// Google Cloud Console. No Firebase or client-side OAuth needed.
 export const signInWithGoogle = () => {
-    // Redirect to backend Google Auth URL
-    window.location.href = `${import.meta.env.VITE_API_BASE_URL}/auth/google`;
-}
+  window.location.href = "/api/auth/google";
+};
 
-export const signOut = async () => {
-  localStorage.removeItem('token');
-  // Optional: Call backend logout if you implement session invalidation
-}
+// ── Sign out ──────────────────────────────────────────────────────────────────
+export const signOut = () => {
+  localStorage.removeItem("token");
+};
 
+// ── Get current user ──────────────────────────────────────────────────────────
 export const getCurrentUser = async () => {
   try {
-    const token = localStorage.getItem('token');
+    const token = localStorage.getItem("token");
     if (!token) return null;
-    
-    const { data } = await api.get('/auth/me');
+    const { data } = await api.get("/auth/me");
     return data;
-  } catch (error) {
-    console.error("Error fetching user", error);
-    localStorage.removeItem('token'); // Clear invalid token
+  } catch (err) {
+    console.error("getCurrentUser failed:", err);
+    localStorage.removeItem("token");
     return null;
   }
-}
+};

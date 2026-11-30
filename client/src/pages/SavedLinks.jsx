@@ -74,7 +74,7 @@ const SavedLinks = () => {
   const handleDeleteLink = async (linkId) => {
     try {
       await api.delete(`/links/${linkId}`)
-      setLinks(links.filter(link => link._id !== linkId))
+      setLinks(links.filter(link => link.id !== linkId))
       toast.success('Link deleted successfully')
     } catch (error) {
       console.error('Error deleting link:', error)
@@ -85,7 +85,7 @@ const SavedLinks = () => {
   const handleUpdateLink = async (linkId, data) => {
     try {
       const response = await api.patch(`/links/${linkId}`, data)
-      setLinks(links.map(link => link._id === linkId ? response.data : link))
+      setLinks(links.map(link => link.id === linkId ? response.data : link))
       // Refresh tags if tag was changed
       fetchTags()
     } catch (error) {
@@ -242,7 +242,7 @@ const SavedLinks = () => {
             >
               {filteredLinks.map((link, index) => (
                 <motion.div
-                  key={link._id}
+                  key={link.id}
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.3, delay: index * 0.1 }}

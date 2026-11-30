@@ -45,7 +45,7 @@ const Home = () => {
       // Get latest 5 links for hero slider
       const allLinks = Object.values(response.data).flat();
       const sortedLinks = allLinks.sort(
-        (a, b) => new Date(b.createdAt) - new Date(a.createdAt)
+        (a, b) => new Date(b.created_at) - new Date(a.created_at)
       );
       setLatestLinks(sortedLinks.slice(0, 5));
     } catch (error) {

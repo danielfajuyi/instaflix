@@ -1,22 +1,25 @@
 import express from 'express';
-import passport from 'passport';
-import { register, login, getMe, googleCallback } from '../controllers/authController.js';
+import {
+  register,
+  login,
+  getMe,
+  googleAuthRedirect,
+  googleCallback,
+} from '../controllers/authController.js';
 import { authenticateUser } from '../middleware/auth.js';
 
 const router = express.Router();
 
-// Local Auth
+// ── Email / password auth ───────────────────────────────────────────────────
 router.post('/register', register);
 router.post('/login', login);
 router.get('/me', authenticateUser, getMe);
 
-// Google Auth
-router.get('/google', passport.authenticate('google', { scope: ['profile', 'email'] }));
+// ── Google OAuth (fully backend-controlled via Google Cloud Console) ─────────
+// Step 1: redirect user to Google's consent screen
+router.get('/google', googleAuthRedirect);
 
-router.get(
-  '/google/callback',
-  passport.authenticate('google', { failureRedirect: '/login', session: false }),
-  googleCallback
-);
+// Step 2: Google redirects back here with an auth code
+router.get('/google/callback', googleCallback);
 
 export default router;

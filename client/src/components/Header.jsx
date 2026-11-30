@@ -1,18 +1,11 @@
-import React, { useState, useEffect } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
-import { motion } from "framer-motion";
-import {
-  Instagram,
-  Plus,
-  BookmarkCheck,
-  Menu,
-  X,
-  User,
-  LogOut,
-} from "lucide-react";
-import { useAuth } from "../contexts/AuthContext";
-import AuthModal from "./AuthModal";
-import { toast } from "react-hot-toast";
+import React, { useState, useEffect } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { motion } from 'framer-motion';
+import { Instagram, Plus, BookmarkCheck, Menu, X, LogOut } from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
+import AuthModal from './AuthModal';
+import AvatarUpload from './AvatarUpload';
+import { toast } from 'react-hot-toast';
 
 const Header = () => {
   const location = useLocation();
@@ -22,7 +15,7 @@ const Header = () => {
   const [showUserMenu, setShowUserMenu] = useState(false);
   const { user, signOut } = useAuth();
 
-  // 🔑 Auto-open modal if redirected from protected route
+  // Auto-open modal if redirected from a protected route
   useEffect(() => {
     if (location.state?.fromProtected) {
       setShowAuthModal(true);
@@ -31,30 +24,31 @@ const Header = () => {
   }, [location, navigate]);
 
   const navItems = [
-    { path: "/", label: "Home", icon: Instagram },
-    { path: "/add", label: "Add Link", icon: Plus },
-    { path: "/saved", label: "Saved", icon: BookmarkCheck },
+    { path: '/', label: 'Home', icon: Instagram },
+    { path: '/add', label: 'Add Link', icon: Plus },
+    { path: '/saved', label: 'Saved', icon: BookmarkCheck },
   ];
 
   const handleSignOut = async () => {
     try {
       await signOut();
-      toast.success("Signed out successfully");
+      toast.success('Signed out successfully');
       setShowUserMenu(false);
-    } catch (error) {
-      toast.error("Failed to sign out");
+    } catch {
+      toast.error('Failed to sign out');
     }
   };
 
-  // 🔒 Intercept clicks on protected nav
   const handleProtectedNav = (e, path) => {
-    if (!user && (path === "/add" || path === "/saved")) {
+    if (!user && (path === '/add' || path === '/saved')) {
       e.preventDefault();
       setShowAuthModal(true);
     } else {
       setIsMenuOpen(false);
     }
   };
+
+  const displayName = user?.username || user?.email?.split('@')[0] || 'User';
 
   return (
     <>
@@ -82,8 +76,8 @@ const Header = () => {
                     onClick={(e) => handleProtectedNav(e, path)}
                     className={`flex items-center space-x-2 px-3 py-2 rounded-md text-sm font-medium transition-colors duration-200 ${
                       location.pathname === path
-                        ? "text-netflix-red bg-netflix-gray"
-                        : "text-netflix-lightGray hover:text-white hover:bg-netflix-gray"
+                        ? 'text-netflix-red bg-netflix-gray'
+                        : 'text-netflix-lightGray hover:text-white hover:bg-netflix-gray'
                     }`}
                   >
                     <Icon className="w-4 h-4" />
@@ -97,42 +91,36 @@ const Header = () => {
                 <div className="relative">
                   <button
                     onClick={() => setShowUserMenu(!showUserMenu)}
-                    className="flex items-center space-x-2 px-3 py-2 rounded-md text-sm font-medium text-netflix-lightGray hover:text-white hover:bg-netflix-gray"
+                    className="flex items-center space-x-2 px-2 py-1 rounded-md text-sm font-medium text-netflix-lightGray hover:text-white hover:bg-netflix-gray transition-colors"
                   >
-                    <User className="w-4 h-4" />
-                    <span>
-                      {user.user_metadata?.name ||
-                        user.email?.split("@")[0] ||
-                        "User"}
-                    </span>
+                    <AvatarUpload size="sm" />
+                    <span>{displayName}</span>
                   </button>
 
                   {showUserMenu && (
                     <motion.div
-                      className="absolute right-0 mt-2 w-48 bg-netflix-gray rounded-md shadow-lg border border-gray-600"
+                      className="absolute right-0 mt-2 w-56 bg-netflix-gray rounded-md shadow-lg border border-gray-600"
                       initial={{ opacity: 0, y: -10 }}
                       animate={{ opacity: 1, y: 0 }}
                     >
-                      <div className="py-1">
-                        <div className="px-4 py-2 text-sm text-netflix-lightGray border-b border-gray-600">
-                          {user.user_metadata?.name && (
-                            <div className="font-medium">
-                              {user.user_metadata.name}
+                      <div className="py-2">
+                        {/* Profile section with large avatar */}
+                        <div className="px-4 py-3 border-b border-gray-600 flex items-center space-x-3">
+                          <AvatarUpload size="lg" />
+                          <div className="min-w-0">
+                            <div className="font-medium text-white truncate">{displayName}</div>
+                            <div className="text-xs text-netflix-lightGray truncate">{user.email}</div>
+                            <div className="text-xs text-netflix-lightGray mt-1 opacity-70">
+                              Click avatar to change photo
                             </div>
-                          )}
-                          <div
-                            className={
-                              user.user_metadata?.name ? "text-xs" : ""
-                            }
-                          >
-                            {user.email}
                           </div>
                         </div>
+
                         <button
                           onClick={handleSignOut}
-                          className="flex items-center space-x-2 w-full px-3 py-2 text-sm text-netflix-lightGray hover:text-white hover:bg-netflix-black"
+                          className="flex items-center space-x-2 w-full px-4 py-2 mt-1 text-sm text-netflix-lightGray hover:text-white hover:bg-netflix-black transition-colors"
                         >
-                          <LogOut className="w-3 h-3" />
+                          <LogOut className="w-4 h-4" />
                           <span>Sign Out</span>
                         </button>
                       </div>
@@ -154,11 +142,7 @@ const Header = () => {
               onClick={() => setIsMenuOpen(!isMenuOpen)}
               className="md:hidden p-2 rounded-md text-netflix-lightGray hover:text-white hover:bg-netflix-gray"
             >
-              {isMenuOpen ? (
-                <X className="w-6 h-6" />
-              ) : (
-                <Menu className="w-6 h-6" />
-              )}
+              {isMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
             </button>
           </div>
 
@@ -177,8 +161,8 @@ const Header = () => {
                   onClick={(e) => handleProtectedNav(e, path)}
                   className={`flex items-center space-x-3 px-4 py-3 rounded-md text-base font-medium transition-colors duration-200 ${
                     location.pathname === path
-                      ? "text-netflix-red bg-netflix-gray"
-                      : "text-netflix-lightGray hover:text-white hover:bg-netflix-gray"
+                      ? 'text-netflix-red bg-netflix-gray'
+                      : 'text-netflix-lightGray hover:text-white hover:bg-netflix-gray'
                   }`}
                 >
                   <Icon className="w-4 h-4" />
@@ -187,19 +171,17 @@ const Header = () => {
               ))}
 
               {/* Mobile Auth */}
-              <div className="border-t border-netflix-gray mt-4 pt-4">
+              <div className="border-t border-netflix-gray mt-4 pt-4 px-4">
                 {user ? (
-                  <div className="px-4">
-                    <div className="text-netflix-lightGray text-sm mb-2">
-                      {user.user_metadata?.name && (
-                        <div className="font-medium">
-                          {user.user_metadata.name}
+                  <div>
+                    <div className="flex items-center space-x-3 mb-4">
+                      <AvatarUpload size="lg" />
+                      <div>
+                        <div className="font-medium text-white">{displayName}</div>
+                        <div className="text-xs text-netflix-lightGray">{user.email}</div>
+                        <div className="text-xs text-netflix-lightGray opacity-70 mt-1">
+                          Tap avatar to change photo
                         </div>
-                      )}
-                      <div
-                        className={user.user_metadata?.name ? "text-xs" : ""}
-                      >
-                        {user.email}
                       </div>
                     </div>
                     <button
@@ -211,17 +193,15 @@ const Header = () => {
                     </button>
                   </div>
                 ) : (
-                  <div className="px-4">
-                    <button
-                      onClick={() => {
-                        setShowAuthModal(true);
-                        setIsMenuOpen(false);
-                      }}
-                      className="netflix-button w-full"
-                    >
-                      Sign In
-                    </button>
-                  </div>
+                  <button
+                    onClick={() => {
+                      setShowAuthModal(true);
+                      setIsMenuOpen(false);
+                    }}
+                    className="netflix-button w-full"
+                  >
+                    Sign In
+                  </button>
                 )}
               </div>
             </motion.nav>

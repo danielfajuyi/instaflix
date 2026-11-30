@@ -1,65 +1,61 @@
-import dotenv from "dotenv";
+import dotenv from 'dotenv';
 dotenv.config();
 
-import jwt from "jsonwebtoken";
+import jwt from 'jsonwebtoken';
+import supabase from '../db/supabase.js';
 
+// Verifies the JWT and attaches req.user = { id }
 export const authenticateUser = async (req, res, next) => {
   try {
     const authHeader = req.headers.authorization;
 
-    if (!authHeader || !authHeader.startsWith("Bearer ")) {
-      return res.status(401).json({
-        success: false,
-        message: "No token provided",
-      });
+    if (!authHeader?.startsWith('Bearer ')) {
+      return res.status(401).json({ success: false, message: 'No token provided' });
     }
 
-    const token = authHeader.substring(7); // Remove 'Bearer ' prefix
+    const token = authHeader.slice(7);
 
-    // Verify token
+    let decoded;
     try {
-      const decoded = jwt.verify(token, process.env.JWT_SECRET);
-      
-      // Add user info to request
-      req.user = { id: decoded.id };
-      next();
+      decoded = jwt.verify(token, process.env.JWT_SECRET);
     } catch (err) {
-      // console.error("JWT verification failed:", err.message);
-      return res.status(401).json({
-        success: false,
-        message: "Invalid or expired token",
-      });
+      return res.status(401).json({ success: false, message: 'Invalid or expired token' });
     }
 
-  } catch (error) {
-    console.error("Auth middleware error:", error);
-    return res.status(401).json({
-      success: false,
-      message: "Authentication failed",
-    });
+    // Optionally verify the user still exists in Supabase
+    const { data: user } = await supabase
+      .from('users')
+      .select('id')
+      .eq('id', decoded.id)
+      .maybeSingle();
+
+    if (!user) {
+      return res.status(401).json({ success: false, message: 'User no longer exists' });
+    }
+
+    req.user = { id: decoded.id };
+    next();
+  } catch (err) {
+    console.error('Auth middleware error:', err);
+    return res.status(401).json({ success: false, message: 'Authentication failed' });
   }
 };
 
-// Optional middleware for routes that work with or without auth
+// Optional auth — doesn't block unauthenticated requests
 export const optionalAuth = async (req, res, next) => {
   try {
     const authHeader = req.headers.authorization;
-
-    if (authHeader && authHeader.startsWith("Bearer ")) {
-      const token = authHeader.substring(7);
-
+    if (authHeader?.startsWith('Bearer ')) {
+      const token = authHeader.slice(7);
       try {
         const decoded = jwt.verify(token, process.env.JWT_SECRET);
         req.user = { id: decoded.id };
-      } catch (err) {
-        // Invalid token, but since auth is optional, we just ignore it
-        // console.log("Optional auth token invalid:", err.message);
+      } catch {
+        // Invalid token is fine for optional routes
       }
     }
-
     next();
-  } catch (error) {
-    // Continue without auth if there's an error
+  } catch {
     next();
   }
 };

@@ -19,7 +19,7 @@ const LinkCard = ({ link, onDelete, onUpdate }) => {
     if (window.confirm("Are you sure you want to delete this link?")) {
       setIsDeleting(true);
       try {
-        await onDelete(link._id);
+        await onDelete(link.id);
         toast.success("Link deleted successfully");
       } catch (error) {
         toast.error("Failed to delete link");

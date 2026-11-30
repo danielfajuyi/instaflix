@@ -1,115 +1,268 @@
-import User from '../models/User.js';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import { OAuth2Client } from 'google-auth-library';
+import supabase from '../db/supabase.js';
 
-// Generate JWT Token
-const generateToken = (id) => {
-  return jwt.sign({ id }, process.env.JWT_SECRET, {
-    expiresIn: '30d',
-  });
-};
+// ─── Helpers ────────────────────────────────────────────────────────────────
 
-// @desc    Register a new user
-// @route   POST /api/auth/register
-// @access  Public
+const generateToken = (userId) =>
+  jwt.sign({ id: userId }, process.env.JWT_SECRET, { expiresIn: '30d' });
+
+const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+
+// ─── Register (email + password) ────────────────────────────────────────────
+
 export const register = async (req, res) => {
   try {
     const { username, email, password } = req.body;
 
     if (!email || !password) {
-      return res.status(400).json({ message: 'Please provide all fields' });
+      return res.status(400).json({ message: 'Email and password are required' });
     }
 
-    // Check if user exists
-    const userExists = await User.findOne({ email });
-    if (userExists) {
-      if (userExists.googleId) {
-          return res.status(400).json({ message: 'User already exists with Google. Please login with Google.' });
+    // Check if user already exists
+    const { data: existing } = await supabase
+      .from('users')
+      .select('id, google_id')
+      .eq('email', email.toLowerCase())
+      .maybeSingle();
+
+    if (existing) {
+      if (existing.google_id) {
+        return res.status(400).json({
+          message: 'An account with this email already exists via Google Sign-In. Please sign in with Google.',
+        });
       }
-      return res.status(400).json({ message: 'User already exists' });
+      return res.status(400).json({ message: 'Email is already registered' });
     }
 
     // Hash password
-    const salt = await bcrypt.genSalt(10);
-    const hashedPassword = await bcrypt.hash(password, salt);
+    const hashedPassword = await bcrypt.hash(password, 12);
 
-    // Create user
-    const user = await User.create({
-      username: username || email.split('@')[0],
-      email,
-      password: hashedPassword,
-    });
+    // Create user in Supabase
+    const { data: user, error } = await supabase
+      .from('users')
+      .insert({
+        username: username || email.split('@')[0],
+        email: email.toLowerCase(),
+        password: hashedPassword,
+      })
+      .select('id, username, email, avatar')
+      .single();
 
-    if (user) {
-      res.status(201).json({
-        _id: user.id,
-        username: user.username,
-        email: user.email,
-        token: generateToken(user._id),
-      });
-    } else {
-      res.status(400).json({ message: 'Invalid user data' });
+    if (error) {
+      console.error('Register DB error:', error);
+      return res.status(500).json({ message: 'Failed to create account' });
     }
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: 'Server error' });
+
+    res.status(201).json({
+      id: user.id,
+      username: user.username,
+      email: user.email,
+      avatar: user.avatar,
+      token: generateToken(user.id),
+    });
+  } catch (err) {
+    console.error('Register error:', err);
+    res.status(500).json({ message: 'Server error during registration' });
   }
 };
 
-// @desc    Authenticate user & get token
-// @route   POST /api/auth/login
-// @access  Public
+// ─── Login (email + password) ────────────────────────────────────────────────
+
 export const login = async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    // Check for user email
-    const user = await User.findOne({ email }).select('+password');
-
-    if (user && (await bcrypt.compare(password, user.password || ''))) {
-      res.json({
-        _id: user.id,
-        username: user.username,
-        email: user.email,
-        avatar: user.avatar,
-        token: generateToken(user._id),
-      });
-    } else {
-      res.status(401).json({ message: 'Invalid credentials' });
+    if (!email || !password) {
+      return res.status(400).json({ message: 'Email and password are required' });
     }
-  } catch (error) {
-    console.error(error);
+
+    // Fetch user WITH password
+    const { data: user, error } = await supabase
+      .from('users')
+      .select('id, username, email, avatar, password, google_id')
+      .eq('email', email.toLowerCase())
+      .maybeSingle();
+
+    if (error) {
+      console.error('Login DB error:', error);
+      return res.status(500).json({ message: 'Server error during login' });
+    }
+
+    if (!user) {
+      return res.status(401).json({ message: 'Invalid email or password' });
+    }
+
+    // Google-only account trying to use password login
+    if (user.google_id && !user.password) {
+      return res.status(401).json({
+        message: 'This account uses Google Sign-In. Please sign in with Google.',
+      });
+    }
+
+    const passwordMatch = await bcrypt.compare(password, user.password || '');
+    if (!passwordMatch) {
+      return res.status(401).json({ message: 'Invalid email or password' });
+    }
+
+    res.json({
+      id: user.id,
+      username: user.username,
+      email: user.email,
+      avatar: user.avatar,
+      token: generateToken(user.id),
+    });
+  } catch (err) {
+    console.error('Login error:', err);
+    res.status(500).json({ message: 'Server error during login' });
+  }
+};
+
+// ─── Get current user ────────────────────────────────────────────────────────
+
+export const getMe = async (req, res) => {
+  try {
+    const { data: user, error } = await supabase
+      .from('users')
+      .select('id, username, email, avatar, created_at')
+      .eq('id', req.user.id)
+      .maybeSingle();
+
+    if (error || !user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    res.json({
+      id: user.id,
+      username: user.username,
+      email: user.email,
+      avatar: user.avatar,
+      createdAt: user.created_at,
+    });
+  } catch (err) {
+    console.error('getMe error:', err);
     res.status(500).json({ message: 'Server error' });
   }
 };
 
-// @desc    Get current user data
-// @route   GET /api/auth/me
-// @access  Private
-export const getMe = async (req, res) => {
-  const user = await User.findById(req.user.id);
-  
-  if(!user) {
-      return res.status(404).json({ message: 'User not found' });
-  }
+// ─── Google OAuth: Step 1 – redirect to Google ───────────────────────────────
+// The URL is built server-side using credentials from Google Cloud Console.
 
-  res.status(200).json({
-    id: user._id,
-    username: user.username,
-    email: user.email,
-    avatar: user.avatar,
-    // Add any other user fields needed
+export const googleAuthRedirect = (req, res) => {
+  const redirectUri = `${process.env.SERVER_URL}/api/auth/google/callback`;
+
+  const url = googleClient.generateAuthUrl({
+    access_type: 'offline',
+    scope: ['openid', 'email', 'profile'],
+    redirect_uri: redirectUri,
+    prompt: 'select_account',
   });
+
+  res.redirect(url);
 };
 
-// @desc    Google OAuth Callback
-// @route   GET /api/auth/google/callback
-export const googleCallback = (req, res) => {
-  // Passport middleware adds user to req.user
-  const token = generateToken(req.user._id);
+// ─── Google OAuth: Step 2 – handle callback from Google ─────────────────────
 
-  // Redirect to client with token
-  // In production, consider a safer way to pass the token (e.g. cookie) or separate callback page
-  const clientUrl = process.env.CLIENT_URL || 'http://localhost:5173';
-  res.redirect(`${clientUrl}?token=${token}`);
+export const googleCallback = async (req, res) => {
+  const clientUrl = process.env.CLIENT_URL || 'http://localhost:3000';
+
+  try {
+    const { code, error: oauthError } = req.query;
+
+    if (oauthError) {
+      console.error('Google OAuth error from Google:', oauthError);
+      return res.redirect(`${clientUrl}?auth_error=${encodeURIComponent(oauthError)}`);
+    }
+
+    if (!code) {
+      return res.redirect(`${clientUrl}?auth_error=no_code`);
+    }
+
+    const redirectUri = `${process.env.SERVER_URL}/api/auth/google/callback`;
+
+    // Exchange code for tokens
+    const { tokens } = await googleClient.getToken({ code, redirect_uri: redirectUri });
+    googleClient.setCredentials(tokens);
+
+    // Verify ID token
+    const ticket = await googleClient.verifyIdToken({
+      idToken: tokens.id_token,
+      audience: process.env.GOOGLE_CLIENT_ID,
+    });
+
+    const payload = ticket.getPayload();
+    const { sub: googleId, email, name, picture } = payload;
+
+    if (!email) {
+      return res.redirect(`${clientUrl}?auth_error=no_email`);
+    }
+
+    // ── Upsert user in Supabase ──────────────────────────────────────────────
+    // 1. Try to find by Google ID first
+    let { data: user } = await supabase
+      .from('users')
+      .select('id, username, email, avatar')
+      .eq('google_id', googleId)
+      .maybeSingle();
+
+    if (!user) {
+      // 2. Try to find by email (account linking)
+      const { data: emailUser } = await supabase
+        .from('users')
+        .select('id, username, email, avatar, google_id')
+        .eq('email', email.toLowerCase())
+        .maybeSingle();
+
+      if (emailUser) {
+        // Link Google to existing email account
+        const { data: linked, error: linkErr } = await supabase
+          .from('users')
+          .update({
+            google_id: googleId,
+            avatar: emailUser.avatar || picture,
+          })
+          .eq('id', emailUser.id)
+          .select('id, username, email, avatar')
+          .single();
+
+        if (linkErr) {
+          console.error('Account linking error:', linkErr);
+          return res.redirect(`${clientUrl}?auth_error=link_failed`);
+        }
+        user = linked;
+      } else {
+        // 3. Create brand-new user
+        const username =
+          (name || email.split('@')[0])
+            .replace(/\s+/g, '')
+            .toLowerCase()
+            .slice(0, 20) + Math.random().toString(36).slice(-4);
+
+        const { data: newUser, error: createErr } = await supabase
+          .from('users')
+          .insert({
+            google_id: googleId,
+            email: email.toLowerCase(),
+            username,
+            avatar: picture || '',
+          })
+          .select('id, username, email, avatar')
+          .single();
+
+        if (createErr) {
+          console.error('User creation error:', createErr);
+          return res.redirect(`${clientUrl}?auth_error=create_failed`);
+        }
+        user = newUser;
+      }
+    }
+
+    // Issue a JWT and redirect to the client
+    const token = generateToken(user.id);
+    res.redirect(`${clientUrl}?token=${token}`);
+  } catch (err) {
+    console.error('Google callback error:', err);
+    res.redirect(`${clientUrl}?auth_error=${encodeURIComponent(err.message || 'google_auth_failed')}`);
+  }
 };
